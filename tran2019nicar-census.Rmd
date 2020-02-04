@@ -1,0 +1,85 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+Useful instructions:
+https://andrewbtran.github.io/NICAR/2019/mapping/01_maps_slides_files/reveal.js-3.3.0.1/plugin/notes/notes.html
+
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(sf)
+#install.packages("tidycensus")
+#install.packages("censusapi")
+#install.packages("tigris")
+#install.packages("tmap")
+#install.packages("urbnmapr")
+#install.packages("leaflet")
+```
+
+Opening tax parcel ownership data from http://maps.co.mecklenburg.nc.us/openmapping/data.html?search=parcel
+
+```{r}
+parcel_ownership_location <- "parcel_ownership/Parcel_Ownership.shp"
+parcel_ownership <- st_read(parcel_ownership_location)
+
+
+
+```
+ 
+ That took a while. 
+ 
+```{r}
+ggplot(parcel_ownership) + geom_sf()
+```
+ 
+ Let's focus just on Charlotte.
+```{r}
+charlotte <- parcel_ownership %>%
+  filter(situsadd_1 == "CHARLOTTE")
+```
+ 
+ Now map... 
+ 
+```{r}
+ggplot(charlotte  ) +
+  geom_sf(aes(fill=amt_price)) +
+  scale_fill_distiller(direction=1, name="Price") +
+  labs(title="Price of Parcels in Charlotte", caption="Source: Meklenburg County GIS")
+```
+ 
+ Opening tax parcel with CAMA data from http://maps.co.mecklenburg.nc.us/openmapping/data.html?search=parcel
+
+```{r}
+parcel_tax_CAMA_location <- "parcel_taxdata/Parcel_TaxData.shp"
+parcel_tax_CAMA <- st_read(parcel_tax_CAMA_location)
+```
+
+This includes 
+
+```{r}
+summary(parcel_tax_CAMA)
+```
+
+ Opening 2018 tax data from https://mecklenburgcounty.exavault.com/share/view/mg5f-3uke3hyw
+
+```{r}
+TaxData_2018_location <- "TaxData_2018/TaxData_2018.shp"
+TaxData_2018 <- st_read(TaxData_2018_location)
+```
+
+
+I'm not sure what this gives us, other than a year-by-year snapshot in which we can say "Is it owner-occupied in this year?" and then compare year-to-year.
+```{r}
+summary(TaxData_2018)
+```
+
+
+I think text_TypeofDeed_Desc will show us foreclosure sales. But we made need to acquire older values of "txt_taxyear". QUESTION we will have for tax office -- how can we count the number of foreclosures in the county since 2011? What does a foreclosure deed mean?
+
+```{r}
+summary(Parcel_SalesData)
+```
+
