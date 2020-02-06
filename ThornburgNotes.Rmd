@@ -1,0 +1,52 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+## Ryan Thornburg reporting questions
+### Feb. 6, 2020
+
+```{r}
+library(tidyverse)
+library(lubridate)
+```
+
+```{r}
+str(Parcel_SalesData)
+```
+
+
+
+How many sales since Jan. 1, 2010?
+```{r}
+Parcel_SalesData %>%
+  mutate(dte_DateofSale = year(as.Date(dte_DateofSale))) %>%
+  filter(dte_DateofSale >= 2010) %>%
+  arrange(dte_DateofSale)
+```
+
+How many distinct properties have sold at least once since 2010?
+```{r}
+Parcel_SalesData %>%
+  mutate(dte_DateofSale = year(as.Date(dte_DateofSale))) %>%
+  filter(dte_DateofSale >= 2010) %>%
+  group_by(id_Pid) %>%
+  summarize(Sales = n()) %>%
+  arrange(desc(Sales))
+```
+
+```{r}
+sales2010decade <- Parcel_SalesData %>%
+  mutate(dte_DateofSale = year(as.Date(dte_DateofSale))) %>%
+  filter(dte_DateofSale >= 2010) %>%
+  group_by(id_Pid) %>%
+  summarize(Sales = n()) %>%
+  arrange(desc(Sales))
+
+summary(sales2010decade)
+```
+
+```{r}
+
+```
+

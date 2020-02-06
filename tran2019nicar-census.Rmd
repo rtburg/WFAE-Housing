@@ -64,6 +64,8 @@ summary(parcel_tax_CAMA)
 ```
 
  Opening 2018 tax data from https://mecklenburgcounty.exavault.com/share/view/mg5f-3uke3hyw
+"Property related information, including parcel and lot boundaries and right-of-way lines. Real Estate Computer Assisted Mass Appraisal (CAMA) data has been appended to parcels. "
+
 
 ```{r}
 TaxData_2018_location <- "TaxData_2018/TaxData_2018.shp"
@@ -81,5 +83,6 @@ I think text_TypeofDeed_Desc will show us foreclosure sales. But we made need to
 
 ```{r}
 summary(Parcel_SalesData)
+#"Mecklenburg County parcel sales information for the current year. Attribute 'txt_taxyear' indicates the first year the new owner will receive a tax bill."
 ```
 
