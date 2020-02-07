@@ -1,0 +1,104 @@
+---
+title: "Exploring the Quality of Life Explorer"
+output: html_notebook
+---
+
+## Loading the libraries
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(sf)
+```
+
+## Loading the data
+(Re-do this code so it is downloading the zip file from the website at https://mcmap.org/qol/downloads/qol-data.zip)
+
+```{r}
+qol_location <- "qol-data/NPA_2014_meck.shp"
+qol_shp <- st_read(qol_location)
+```
+
+```{r}
+qol_housing <- read_csv("qol-data/qol_housing.csv", 
+    col_types = cols(NPA = col_character()))
+```
+
+
+## Foreclosures in the QOL Data
+
+First, we are excited that it appears we can alreayd get foreclosures by neighborhood and year. But then we see that this one neighborhood, NPA #106, has a 330% foreclosure rate in 2017. And it has only 1 foreclosed unit. So that one unit was foreclosed upon 3.3 times? Or is there only 1/3 of a housing unit in that NPA?
+
+Elsewhere in qol_housing it indicates that NPA #106 has 729 housing units. So something doesn't work there. 
+
+
+```{r}
+qol_foreclosures <- qol_housing %>%
+  select(NPA, contains("Fore")) 
+
+arrange(qol_foreclosures, desc(Foreclosures_2017))
+
+```
+
+In any case, this data is for fiscal years. We want data for calendar years. We can see this data came from the Register of Deeds.
+
+We can also see their methodology, which we can replicate: "Number of single-family, condominium and townhome foreclosures, divided by the number of single-family dwellings, condominiums and townhomes."
+
+
+
+## Seeing transitions to rentals in the QOL Data
+
+**Definition of Rental House:** Homes are considered rentals when the mailing address for county property tax documents is different than address of the property.
+
+**Definition of Single Family Home:** "Single-family housing units includes detached homes as well as duplexes, triplexes, and mobile homes. Duplexes and triplexes are counted as 2 and 3 units, respectively."
+
+This data comes from Mecklenburg County Tax Parcels.
+
+```{r}
+qol_rentals <- qol_housing %>%
+  select(NPA, contains("Rental")) 
+
+arrange(qol_rentals, desc(Rental_Houses_2018))
+```
+
+
+## Change in Percentage of Rental Units
+
+```{r}
+qol_rentals <- qol_rentals %>%
+  mutate(PctPtsChange = Rental_Houses_2018 - Rental_Houses_2013)
+```
+
+
+### Change in Percentage of Units that are rentals
+```{r}
+ qol_rentals %>%
+  select(NPA, PctPtsChange, Rental_Houses_2018, Rental_Houses_2013) %>%
+  arrange(desc(PctPtsChange))
+```
+
+From here we would want to ask:
+
+* In which neighborhoods did this happen because of a reduction in number of owner-occupied units?
+* In which neighborhoods did this happen because of an increase in rental units?
+
+
+## Mapping the change in rental percentage
+
+```{r}
+#qol_shp$NPA <- as.character(qol_shp$NPA)
+
+mapping_rentals <- bind_rows(qol_shp, qol_rentals)
+```
+
+
+Next to work on ... 
+```{r}
+ggplot(qol_rentals +
+  geom_sf(aes(fill=amt_price)) +
+  scale_fill_distiller(direction=1, name="Price") +
+  labs(title="Price of Parcels in Charlotte", caption="Source: Meklenburg County GIS")
+```
+
+
+

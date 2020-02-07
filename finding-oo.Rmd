@@ -1,0 +1,42 @@
+---
+title: "Finding Owner Occupied Residential"
+output: html_notebook
+---
+
+```{r}
+library("tidyverse")
+```
+
+
+In parcel_ownership dataframe, there is a column called txt_proper. 
+
+This is "Tax Parcel Ownership Data" from http://maps.co.mecklenburg.nc.us/openmapping/data.html?search=historic.
+
+```{r}
+
+```
+
+
+In parcel_tax_CAMA there is a field called "descbuildi", but according to , (aka tax_parcels_with_cama_data.pdf) the real field to look at is "CDEBUILDIN". In that field we are looking for codes 01-09. Codes 60-70 are also residential, but could not be owner-occupied. (They are apartments, nursing homes and group homes.)
+
+This is called "Tax Parcel with CAMA Data" on http://maps.co.mecklenburg.nc.us/openmapping/data.html
+
+```{r}
+
+```
+
+
+
+Looking at "Historic Parcel Ownership Data" from http://maps.co.mecklenburg.nc.us/openmapping/data.html?search=historic link to 
+https://mecklenburgcounty.exavault.com/share/view/mg5f-3uke3hyw
+
+There is no metadata expressly related to this data on the site. 
+
+I am looking at the field "desc_buildi"
+
+TaxData_2018
+```{r}
+TaxData_2018 %>%
+  group_by(descbuildi)
+```
+
