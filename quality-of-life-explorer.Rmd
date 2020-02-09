@@ -88,17 +88,22 @@ From here we would want to ask:
 ```{r}
 #qol_shp$NPA <- as.character(qol_shp$NPA)
 
-mapping_rentals <- bind_rows(qol_shp, qol_rentals)
+mapping_rentals <- merge(qol_shp, qol_rentals, by = "NPA")
+# before I tried merge, I tried rbind and bind_rows and both had problems destorying the geometry datatype
 ```
 
-
-Next to work on ... 
+### Static Map
 ```{r}
-ggplot(qol_rentals +
-  geom_sf(aes(fill=amt_price)) +
-  scale_fill_distiller(direction=1, name="Price") +
-  labs(title="Price of Parcels in Charlotte", caption="Source: Meklenburg County GIS")
+ggplot(mapping_rentals) +
+  geom_sf(aes(fill=PctPtsChange)) +
+  scale_fill_gradient2(low="green", mid="white", high="red", name="Change in Rentals") +
+  labs(title="Neighborhoods moving toward rentals", caption="Source: Mecklenburg County Quality of Life Explorer")
 ```
 
 
+### Leaflet map
+```{r}
+install.packages("leaflet")
+library(leaflet)
+```
 
