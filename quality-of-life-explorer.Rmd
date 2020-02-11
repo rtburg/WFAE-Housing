@@ -1,6 +1,10 @@
 ---
 title: "Exploring the Quality of Life Explorer"
-output: html_notebook
+output:
+  html_document:
+    df_print: paged
+editor_options: 
+  chunk_output_type: console
 ---
 
 ## Loading the libraries
@@ -103,7 +107,44 @@ ggplot(mapping_rentals) +
 
 ### Leaflet map
 ```{r}
-install.packages("leaflet")
+#install.packages("leaflet")
 library(leaflet)
 ```
+
+```{r map, paged.print=TRUE}
+library(sf)
+vals = mapping_rentals$PctPtsChange
+pal <- colorNumeric("RdYlGn", domain=mapping_rentals$PctPtsChange, reverse = TRUE, na = "white")
+
+map <- 
+#start with the shapefile data
+  mapping_rentals %>%
+#one of the annoying things about geo data is that you often have to transform it to the correct projection and datum. Web maps are WGS84. We could spend a whole semester explaining all that.
+  st_transform('+proj=longlat +datum=WGS84') %>%
+# then we initiate the leaflet map
+  leaflet() %>%
+# you can use default tiles with addTiles() or any one of the available provider tiles. See https://rstudio.github.io/leaflet/basemaps.html
+  addProviderTiles(providers$CartoDB.Voyager) %>%
+# set the center of the map and the level of zoom
+  setView(lat=35.227085, lng=-80.843124, zoom = 10) %>%
+# from the spatial dataframe, add polygons and use the PctPtsChange
+  addPolygons(fillColor = ~pal(PctPtsChange), 
+              fillOpacity = 0.7, 
+              weight = 0.2, 
+              smoothFactor = 0.2, 
+#WHY DOES POPUP NOT WORK?              
+              popup = ~PctPtsChange)
+# addLegend(pal = pal, 
+ #           values = mapping_rentals$PctPtsChange,
+#            position = "bottomright", 
+#            title = "Rental Conversions",
+#            na.label="",
+#            labFormat= labelFormat(suffix="%age points")
+ #           )
+            
+map
+
+```
+
+
 

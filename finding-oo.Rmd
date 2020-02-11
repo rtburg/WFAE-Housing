@@ -7,15 +7,55 @@ output: html_notebook
 library("tidyverse")
 ```
 
+### Parcel Ownership
 
 In parcel_ownership dataframe, there is a column called txt_proper. 
 
 This is "Tax Parcel Ownership Data" from http://maps.co.mecklenburg.nc.us/openmapping/data.html?search=historic.
 
 ```{r}
+parcel_ownership$txt_mailad <- as.character(parcel_ownership$txt_mailad)
 
+parcel_ownership$situsaddre <- as.character(parcel_ownership$situsaddre)
+
+parcel_ownership$txt_city <- as.character(parcel_ownership$txt_city)
+
+parcel_ownership$situsadd_1 <- as.character(parcel_ownership$situsadd_1)
+
+parcel_ownership$txt_proper <- as.character(parcel_ownership$txt_proper)
+  
 ```
 
+
+```{r}
+parcel_ownership %>%
+  group_by(txt_proper) %>%
+  summarise(how_many = n()) %>%
+  select(txt_proper, how_many) %>%
+  arrange(desc(how_many))
+```
+
+**260,811 single-family homes**
+
+```{r}
+parcel_ownership %>%
+  mutate(rental = 
+           case_when(txt_mailad == situsaddre
+              & txt_city == situsadd_1 ~ "OO",
+              TRUE ~ NA_character_)
+  ) %>%
+  filter(txt_proper == "Single-Family", 
+         rental == "OO") %>%
+  select(pid, 6:14, 27:28, rental)
+```
+This shows that there are **at least 4,465 owner-occupied single-family homes** in Mecklenburg County.
+
+But that would mean that only 4,465 / 260,811 are owner-occupied residential. 
+
+
+### parcel_tax_CAMA
+
+**This does not include tax-bill mailing addresses of owners, so cannot tell if tax bill goes to the "situ address".** 
 
 In parcel_tax_CAMA there is a field called "descbuildi", but according to , (aka tax_parcels_with_cama_data.pdf) the real field to look at is "CDEBUILDIN". In that field we are looking for codes 01-09. Codes 60-70 are also residential, but could not be owner-occupied. (They are apartments, nursing homes and group homes.)
 
@@ -35,8 +75,60 @@ There is no metadata expressly related to this data on the site.
 I am looking at the field "desc_buildi"
 
 TaxData_2018
+
 ```{r}
-TaxData_2018 %>%
-  group_by(descbuildi)
+TaxData_2018$descbuildi <- as.character(TaxData_2018$descbuildi)
+
+TaxData_2018$cdebuildin <- as.character(TaxData_2018$cdebuildin)
+
+TaxData_2018$stdir <- as.character(TaxData_2018$stdir)
+
+TaxData_2018$municipali <- as.character(TaxData_2018$municipali)
+
+TaxData_2018$city <- as.character(TaxData_2018$city)
 ```
 
+
+```{r}
+TaxData_2018 %>%
+  group_by(descbuildi, cdebuildin) %>%
+  summarize(how_many = n()) %>%
+  select(descbuildi, cdebuildin, how_many) %>%
+  arrange(desc(how_many))
+  
+```
+
+**253,834 RESidential properties in 2018)
+
+```{r}
+TaxData_2018 %>%
+  mutate(stdir = 
+           case_when(
+             is.na(stdir) ~ "",
+             TRUE ~ as.character(stdir)
+             )
+         ) %>%
+  mutate(site_address = 
+           paste(houseno, stdir, stname, sttype)) %>%
+  mutate(rental = 
+           case_when(site_address == mailaddr1
+              & municipali == city ~ "OO",
+              TRUE ~ NA_character_)
+  ) %>%
+  filter(descbuildi == "RES", 
+         rental == "OO") %>%
+  select(pid, site_address, mailaddr1, municipali, city, rental)
+```
+
+This time we got 4,554 rows.
+
+Difference of 89 more
+
+* Is that because it was 2018?
+* Or is it because we should have included other residential housing units?
+
+**Note:** That the census bureau says there were 418,135 occupied housing units in Mecklenburg County in 2018. This is more than just single-family homes.
+
+The census says that 233,619 owner-occupied housing units in Mecklenburg County. That means 56% are owner-occupied.
+
+Our data would seem to indicate that 4,554 of 253,834 "RES" units are owner-occupied, which is only <2%.
