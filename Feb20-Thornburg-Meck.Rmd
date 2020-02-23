@@ -1,0 +1,107 @@
+---
+title: "Looking for Unique Records"
+author: "Ryan Thornburg"
+output:
+  html_document:
+    df_print: paged
+---
+Purpose: To verify that parcel number(taxpid field) + card number (cardno field) is distinct.
+
+We will start with the current data, and go through each year to confirm this is true.
+
+```{r}
+#load(".RData")
+library(tidyverse)
+library(ggplot2)
+library(sf)
+
+download.file("http://maps.co.mecklenburg.nc.us/opendata/Parcel_TaxData.zip","Parcel_TaxData.zip")
+
+unzip("Parcel_TaxData.zip", exdir = "./parcel_taxdata")
+
+parcel_taxdata200220 <- st_read("parcel_taxdata/Parcel_TaxData.shp")
+```
+
+
+
+
+```{r}
+
+current_duplicates<- as_tibble(parcel_taxdata) %>%
+  group_by(taxpid, cardno) %>%
+  summarize(matching_records = n() ) %>%
+  filter(matching_records > 1) %>%
+  arrange(desc(matching_records)) %>%
+  select(matching_records, taxpid, cardno)
+```
+There are 8,026 taxpid-cardno combinations that are not distinct.
+
+Here are the 7,100 records for which there is no taxpid at all.
+
+```{r}
+as_tibble(parcel_taxdata) %>%
+  filter(is.na(taxpid))
+```
+
+
+Now trying with the historical data, working in reverse chronological order... 
+
+
+### 2019
+
+```{r}
+
+download.file("https://pod-sjc1-api.exavault.com/v1.1e/download?access_token=S_5e4ee71ee6953cb068e9257c916af65f72761b192da66&filePaths[]=%2FTaxData_2019.zip&downloadName=null", "TaxData_2019.zip")
+
+unzip("TaxData_2019.zip", exdir = "./TaxData_2019")
+
+# Note that .shp file does not have year appended to it.
+TaxData_2019 <- st_read("TaxData_2019/TaxData.shp")
+
+as_tibble(parcel_taxdata) %>%
+  group_by(taxpid, cardno) %>%
+  summarize(matching_records = n() ) %>%
+  filter(matching_records > 1) %>%
+  arrange(desc(matching_records)) %>%
+  select(matching_records, taxpid, cardno)
+
+```
+In 2019, there are 8,026 taxpid-cardno combinations that are not distinct.
+
+### 2018
+```{r}
+download.file("https://pod-sjc1-api.exavault.com/v1.1e/download?access_token=S_5e485ec28f481021b6ce00b75ef6f30af3b6f4ac7b320&filePaths[]=%2FTaxData_2018.zip&downloadName=null", "TaxData_2018.zip")
+
+unzip("TaxData_2018.zip", exdir = "./TaxData_2018")
+
+TaxData_2018 <- st_read("TaxData_2018/TaxData_2018.shp")
+
+as_tibble(TaxData_2018) %>%
+  group_by(taxpid, cardno) %>%
+  summarize(matching_records = n() ) %>%
+  filter(matching_records > 1) %>%
+  arrange(desc(matching_records)) %>%
+  select(matching_records, taxpid, cardno)
+
+```
+In 2018, there are 4,411 taxpid-cardno combinations that are not distinct.
+
+
+### 2017
+```{r}
+download.file("https://pod-sjc1-api.exavault.com/v1.1e/download?access_token=S_5e485ec28f481021b6ce00b75ef6f30af3b6f4ac7b320&filePaths[]=%2FTaxdata_2017.zip&downloadName=null", "TaxData_2017.zip")
+
+unzip("TaxData_2017.zip", exdir = "./TaxData_2017")
+
+#In 2017,  the filename pattern changes
+TaxData_2017 <- st_read("TaxData_2017/TaxData2017.shp")
+
+as_tibble(TaxData_2017) %>%
+  group_by(taxpid, cardno) %>%
+  summarize(matching_records = n() ) %>%
+  filter(matching_records > 1) %>%
+  arrange(desc(matching_records)) %>%
+  select(matching_records, taxpid, cardno)
+```
+In 2017, there are 4,267 taxpid-cardno combinations that are not distinct.
+

@@ -132,3 +132,34 @@ Difference of 89 more
 The census says that 233,619 owner-occupied housing units in Mecklenburg County. That means 56% are owner-occupied.
 
 Our data would seem to indicate that 4,554 of 253,834 "RES" units are owner-occupied, which is only <2%.
+
+## Reconciling with Census
+
+Just off the top, it's possible that "RES" or "single-family" houses make up 57% of the housing inventory in the county.
+
+```{r}
+parcel_ownership %>%
+  filter(txt_proper == "Single-Family") %>%
+  select(txt_mailad, situsaddre)
+    
+```
+
+Just in the second page, we see a property that would not have matched as owner-occupied: the mailad is "1812 VAN BUREN AVE" and the situsaddre is "1812 VAN BUREN AV" (without the "E" at the end of "AVE")
+
+* This appears to be true every time there is an AVE.
+* Also true for CIRCLE in mailad vs. CR for situsaddre.
+* Also true for at least some road directions: "3128 ALLEN RD S" vs. "3128 ALLEN RD SOUTH"
+* "2915 TILBURY TRL" vs. "2915 TILBURY TRAIL CT"
+* "1818 THORNBLADE RIDGE" vs. "1818 THORNBLADE RIDGE DR"
+
+The problem is pretty rampant and diverse. For example, of 10 on page 5 ..
+** 4 are FALSE negatives (they don't match, but should)
+** 5 are TRUE positives (they do match, and that's correct)
+* 1 TRUE negative (they don't match, and that's correct)
+
+Options:
+* Use Census (maybe only at county level)
+* Understand and use QOL explorer data
+* Fix the problem in the raw data
+
+

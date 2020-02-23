@@ -1,0 +1,691 @@
+---
+title: "Feb. 14 2010"
+author: "Ryan Thornburg"
+output: html_document
+---
+
+I spoke this morning with 
+Andrew Bowen
+Data Analytics Manager
+Center for Data & Analytics
+P: 704-353-1799 | C: 980-259-9698 
+andrew.bowen@charlottenc.gov
+www.charlottenc.gov
+
+* The data in Quality of Life explorer comes from the "Tax Parcel Ownership and Building Data," so ...
+
+###Load the libraries
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(sf)
+```
+
+
+###Download the file
+```{r}
+
+download.file("http://maps.co.mecklenburg.nc.us/opendata/Parcel_TaxData.zip","Parcel_TaxData.zip")
+```
+
+###Unzip the file
+```{r}
+unzip("Parcel_TaxData.zip", exdir = "./parcel_taxdata")
+
+```
+
+###Create a dataframe from the shapefile
+Note that when you create this dataframe, most columns are factors and not characters.
+
+```{r}
+parcel_taxdata <- st_read("parcel_taxdata/Parcel_TaxData.shp")
+
+#parcel_taxdata %>% group_by(pid) %>% summarize(count = n()) 
+```
+
+**parcel_taxdata**
+* 410,208 parcels
+* Tells us current status as of most recent file update and download. 
+  * Updated Feb. 14 and downloaded Feb. 14
+* Does NOT tell us historical status. Would need to look at historical data to do that.
+
+
+### Turning factors into strings
+```{r}
+parcel_taxdata$descproper <- as.character(parcel_taxdata$descproper)
+parcel_taxdata$propertyus <- as.character(parcel_taxdata$propertyus)
+parcel_taxdata$landusecod <- as.character(parcel_taxdata$landusecod)
+parcel_taxdata$descbuildi <- as.character(parcel_taxdata$descbuildi)
+parcel_taxdata$mailaddr1 <- as.character(parcel_taxdata$mailaddr1)
+parcel_taxdata$houseno <- as.character(parcel_taxdata$houseno)
+parcel_taxdata$mailaddr1 <- as.character(parcel_taxdata$mailaddr1)
+parcel_taxdata$stname <- as.character(parcel_taxdata$stname)
+parcel_taxdata$municipali <- as.character(parcel_taxdata$municipali)
+parcel_taxdata$city <- as.character(parcel_taxdata$city)
+```
+
+
+##Checking for residential properties
+
+
+### Look at the five fields all at once
+```{r}
+#adding as.data.frame() seems to make the grouping go much faster on the sf objects
+as.data.frame(parcel_taxdata) %>%
+  filter(str_detect(landusecod, "^(R|A)")) %>%
+  select(units,descbuildi,descproper, propertyus, landusecod) %>%
+  arrange(propertyus)
+
+#ownertype
+#accounttype
+```
+
+
+### DESCBUILDI
+```{r}
+
+as.data.frame(parcel_taxdata) %>%
+  group_by(descbuildi) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+* 263,294 RES. So this must be "single-family detached" because it matches pretty closely to the Census estimate.
+
+###BUILDING CODE (same as DESCBUILDING)
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  group_by(cdebuildin) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+
+
+###DESCPROPER <-- 
+```{r}
+#adding as.data.frame() seems to make the grouping go much faster on the sf objects
+
+as.data.frame(parcel_taxdata) %>%
+  group_by(descproper) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+Single-family: 266,464 (So there must be some of these that are not RES)
+Condo/Townhome: 57,275
+NA: 52795
+Multi-Family: 9,486
+...
+
+###PROPERTYUS
+```{r}
+#adding as.data.frame() seems to make the grouping go much faster on the sf objects
+
+as.data.frame(parcel_taxdata) %>%
+  group_by(propertyus) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+**Parcels**
+* Single family residential: 266,464
+* Condo: 57,275 (About R309 + R300)
+* NA: 52,795
+* Multi-family residential: 9,486
+* Manufactured home construction: 1,211
+
+**PROPERTYUS AND DESCPROPER ARE THE SAME. DO NOT NEED BOTH. PREFER DESCPROPER**
+
+
+###LAND USE CODE 
+```{r}
+#adding as.data.frame() seems to make the grouping go much faster on the sf objects
+
+as.data.frame(parcel_taxdata) %>%
+  group_by(landusecod) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+**Parcels**
+* Single-family residential: 263,971
+* Townhouse: 31,731
+* Condo: 25,689
+* SINGLE FAMILY RESIDENTIAL - "RURAL ACREAGE": 12,792
+* Multifamily: 11,657
+
+* (R)esidential parcels: 354,428 
+* A parcels: 11,760
+
+
+
+
+
+### Grouping
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(str_detect(landusecod, "^(R|A)"), 
+         #removing 0 units on second pass
+         units > 0) %>%
+  group_by(descproper, descbuildi, landusecod, units) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+
+```
+
+
+####Out of curiosity: Are there A500 and non-A500 versions of things?
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(str_detect(landusecod, "^(R|A)"), 
+         #removing 0 units on second pass
+         units > 0,
+         descproper=="Single-Family",
+         descbuildi=="DUP-TRIPLEX") %>%
+  group_by(descproper, descbuildi, landusecod) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+So, yes, there are 6 different land use codes for a "single-family" "DUP-TRIPLEX" parcel:
+
+* Single family residential
+* Multifamily
+* Multifamily duplex/triplex
+* single famuly residential rural acerage
+* townhouse
+* single-family residential waterfront
+
+
+**Townhouse**
+So a "Townhouse can appear in land use code, in DESCBUILDI and DESCIPROPER
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(landusecod %in% c("R309","R371", "R373","R382","R383","R384","A561"), 
+         #removing 0 units on second pass
+         units > 0) %>%
+  group_by(landusecod, descproper, descbuildi) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(descproper == "Condo/Townhome",
+         units > 0) %>%
+  group_by(descproper, landusecod, descbuildi) %>%
+  summarize(how_many = n()) %>%
+  arrange(desc(how_many))
+```
+
+* Single-family, RES, >0 units (any landusecod)
+* Condo/Townhome (so far, all have 1 unit... any landusecod)
+* There are 2,462 "CONDO-HI" parcels that have just 1 unit.
+* Single-Family, DUP-TRIPLEX, with 2 units
+* There are 1,340 single-family RES that have 0 units.
+  * we will discard all 0-unit properties
+There are some single-family residential with two units on them. 
+* Single-family, Patio-HOME
+
+Units = "Number of living units in the structure."
+
+There are all sorts of random things. For example, there are 22 parcels that are Office Daycare single-family residential that have 1 living unit.
+
+There are 21 public school parcels that have 1 unit on single family rural acreage.
+
+
+###Units
+How many units do we get with our criteria?
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(str_detect(landusecod, "^(R|A)"), 
+         descproper %in% c(
+           "Single-Family", 
+           "Condo/Townhome", 
+           "Manufactured",
+           "Multi-Family")
+         ) %>%
+  summarize(TotalHousingUnits=sum(units))
+```
+
+When we use both R and A landusecodes, we get 460,534 housing units. Census says 454,104
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(str_detect(landusecod, "^R"), 
+         descproper %in% c(
+           "Single-Family", 
+           "Condo/Townhome", 
+           "Manufactured",
+           "Multi-Family")
+         ) %>%
+  summarize(TotalHousingUnits=sum(units))
+```
+
+When we use only R landusecodes, we only get 321,277 units
+
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter( 
+         descproper %in% c(
+           "Single-Family", 
+           "Condo/Townhome", 
+           "Manufactured",
+           "Multi-Family")
+         ) %>%
+  summarize(TotalHousingUnits=sum(units))
+```
+
+When we use ALL land use codes, we get too many -- 473,964
+
+
+How many single-family detached?
+```{r}
+as.data.frame(parcel_taxdata) %>%
+  filter(str_detect(landusecod, "^(R|A)"), 
+         descproper == "Single-Family" 
+         #, descbuildi == "RES"
+         ) %>%
+  summarize(TotalHousingUnits=sum(units))
+```
+
+We get:
+
+* 460,534 housing units 
+* 258,905 single-family detached
+* 264,893 single-family detached and attached (seems a little low-12% under)
+
+
+
+###Finding all residential units and parcels that are owner- and renter- occupied.
+
+```{r}
+
+
+as.data.frame(parcel_taxdata) %>%
+  mutate(rental_status = 
+           case_when(str_detect(mailaddr1, houseno) 
+                     & str_detect(mailaddr1, stname)
+                    # & municipali == city
+               ~ "Owner",
+              TRUE ~ "Renter")
+         ) %>%
+    filter(str_detect(landusecod, "^(R|A)"), 
+           descproper %in% c(
+           "Single-Family", 
+           "Condo/Townhome", 
+           "Manufactured",
+           "Multi-Family"),
+         units > 0,
+         rental_status == "Owner") %>%
+  select(rental_status, mailaddr1, houseno, stname, municipali, city)
+
+
+```
+
+* 232,610 PARCELS... from this I need to get UNITS
+
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+    mutate(rental_status = 
+           case_when(str_detect(mailaddr1, houseno) 
+                     & str_detect(mailaddr1, stname)
+                    # & municipali == city
+               ~ "Owner",
+              TRUE ~ "Renter")
+         ) %>%
+      filter(str_detect(landusecod, "^(R|A)"), 
+           descproper %in% c(
+           "Single-Family", 
+           "Condo/Townhome", 
+           "Manufactured",
+           "Multi-Family"),
+         units > 0) %>%
+  group_by(rental_status) %>%
+    summarize(TotalHousingUnits=sum(units))
+  
+```
+
+**Compare to Census Data**
+
+* Using [1-year ACS]("https://data.census.gov/cedsci/table?q=Housing&hidePreview=true&tid=ACSDP1Y2018.DP04&t=Housing&vintage=2018&g=0500000US37119")
+* 454,104 total housing units ... we have 460,534
+* single-family detached: 263,931 ... we have 258,905
+* single-family detached + attached: 300,439 .. we have 264,893 (12% low)
+* Owner-occupied (both single- and multi-): 233,619 ... we have 233,789
+* Renter-occupied (both): 184,516 ... we have 226,745
+
+* Using [1-year ACS S2504]("https://data.census.gov/cedsci/table?q=Owner%2FRenter%20%28Tenure%29&hidePreview=true&tid=ACSST1Y2018.S2504&vintage=2018&g=0500000US37119&t=Owner%2FRenter%20%28Tenure%29)
+* Of the 418,135 occupied housing units...
+  * ~251K are single-family detached
+  * ~32K are multi-family detached
+
+* Of the 251,080 single-family detached, 81% are owner-occupied.
+* Of the 31,769 attached single-family, 63% are owner-occupied
+* of the 5,395 mobile homes, 47% are owner-occupied
+* Of the 129,864 "apartment" units, only 6% are owner-occupied.
+
+* Of the 233,619 owner-occupied units, 87% are single-family units.
+
+```{r}
+as.data.frame(parcel_taxdata) %>%
+      mutate(rental_status = 
+           case_when(str_detect(mailaddr1, houseno) 
+                     & str_detect(mailaddr1, stname)
+                    # & municipali == city
+               ~ "Owner",
+              TRUE ~ "Renter")
+         ) %>%
+      filter(str_detect(landusecod, "^(R|A)"), 
+           descproper == "Single-Family", 
+           descbuildi == "RES") %>%
+  group_by(rental_status) %>%
+    summarize(TotalHousingUnits=sum(units))
+```
+
+
+* This gives us 195,497 single-family detached residential owner-occupied units.
+* [Census says]("https://data.census.gov/cedsci/table?q=Owner%2FRenter%20%28Tenure%29&hidePreview=true&tid=ACSST1Y2018.S2504&vintage=2018&g=0500000US37119&t=Owner%2FRenter%20%28Tenure%29) there are 202,651 single-family detached owner-occupied units, give or take 5,059. So, on the low end census says there are 197,592. So we are a little low.
+
+* Census says 48,429 renter-occupied single-family detached and we have 63,408 rental units. So I may need to filter by something else in order to get fewer units. Or maybe there's just a lot of vacant units?
+
+**Potential Overcounts**
+* If the bill is sent to an address that is actually different than the parcel address but happens to have the same house number and street name. Seems very unlikely.
+
+**Potential Undercounts**
+* Owners who occupy their house, but have their tax bill sent to a PO Box (or their accountant's office or kids' home or something like that). Seems pretty likely.
+ 
+
+##Finding Owner-Occupied in Past Years
+
+###Download the Data
+```{r}
+
+download.file("https://pod-sjc1-api.exavault.com/v1.1e/download?access_token=S_5e485ec28f481021b6ce00b75ef6f30af3b6f4ac7b320&filePaths[]=%2FTaxData_2018.zip&downloadName=null", "TaxData_2018.zip")
+```
+
+###Unzip the file
+```{r}
+unzip("TaxData_2018.zip", exdir = "./TaxData_2018")
+
+```
+
+
+```{r}
+TaxData_2018 <- st_read("TaxData_2018/TaxData_2018.shp")
+```
+
+
+###Convert factors to strings
+```{r}
+TaxData_2018$mailaddr1 <- as.character(TaxData_2018$mailaddr1)
+TaxData_2018$houseno <- as.character(TaxData_2018$houseno)
+TaxData_2018$stname <- as.character(TaxData_2018$stname)
+TaxData_2018$municipali <- as.character(TaxData_2018$municipali)
+TaxData_2018$city <- as.character(TaxData_2018$city)
+  
+```
+
+
+
+##Joining Properties by Tax Year
+
+###Save ownership variable to dataframes
+(Remember: [RStudio only displays 50 columns of data at a time]("https://github.com/rstudio/rstudio/issues/5170"), so don't freak out when you don't see the rental_status column right away.)
+```{r}
+TaxData_2018 <- TaxData_2018 %>%
+  mutate(rental_status = 
+           case_when(str_detect(mailaddr1, houseno) 
+                     & str_detect(mailaddr1, stname)
+                    # & municipali == city
+               ~ "Owner",
+              TRUE ~ "Renter")
+  )
+
+
+parcel_taxdata <- parcel_taxdata %>%
+  mutate(rental_status = 
+           case_when(str_detect(mailaddr1, houseno) 
+                     & str_detect(mailaddr1, stname)
+                    # & municipali == city
+               ~ "Owner",
+              TRUE ~ "Renter")
+         )
+
+```
+
+###Adding column of year
+```{r}
+parcel_taxdata <- parcel_taxdata %>% mutate(Year="Current")
+
+TaxData_2018 <- TaxData_2018 %>% mutate(Year="2018")
+```
+
+
+###Filter out non-residential, and then select just the columns we need.
+```{r}
+thin_res_current <- parcel_taxdata %>%
+        filter(str_detect(landusecod, "^R"),
+               descproper %in% c(
+                 "Single-Family", 
+                 "Condo/Townhome"),
+               units == 1, 
+               cardno == 1) %>%
+  # So... it's possible na.rm = TRUE does not work yet... https://github.com/tidyverse/tidyr/issues/203
+  unite(address, houseno, houseunit, stdir, stname, sttype, stsuffix, sep = " ", na.rm = TRUE) %>%
+  select(taxpid, address, Year, rental_status)
+
+thin_res_2018 <- TaxData_2018 %>%
+        filter(str_detect(landusecod, "^R"),
+        descproper %in% c(
+#note that in the historical datasets it is "Single-Fam" not "Single-Family"
+                 "Single-Fam", 
+#note that in the historical datasets it is "Attached Res" not "Condo/Townhome"
+                 "Attached Res"),
+               units == 1, 
+                cardno == 1) %>%
+    unite(address, houseno, houseunit, stdir, stname, sttype, stsuffix, sep = " ", na.rm = TRUE) %>%
+  select(taxpid, address, Year, rental_status)
+
+
+```
+
+
+
+
+
+###Uh-oh. We have duplicate PIDs in the original data, but if we focus just on single-family and townhouses that have just 1 unit, we are in good shape.
+```{r}
+
+as.data.frame(thin_res_current) %>% group_by(taxpid, address) %>% summarize(count = n()) %>% filter(count >1) %>% arrange(desc(count))
+```
+In thin_res_current we have 3,880 taxpids + addresses that are not unique.
+
+```{r}
+
+as.data.frame(parcel_taxdata) %>% group_by(taxpid) %>% summarize(count = n()) %>% filter(count >1) %>% arrange(desc(count))
+```
+In the source data, we have even more -- 13,122 taxpids that are not unique.
+
+####Looking at duplicates in historical 2018 data
+```{r}
+as.data.frame(TaxData_2018) %>% group_by(taxpid) %>% summarize(count = n()) %>% filter(count >1) %>% arrange(desc(count))
+```
+
+* How many nc_pins are duplicated? 7,753
+* How many commonpids are duplicated? 7,480
+* How many pids are duplicated? 7,479
+* How many objectids are duplicated? 7478
+* How many taxpids are duplicated? 5,884
+
+```{r}
+as.data.frame(thin_res_2018) %>% group_by(taxpid, address) %>% summarize(count = n()) %>% filter(count >1) %>% arrange(desc(count))
+```
+In the 2018 data we still have 87 taxpid + address that are not unique.
+
+```{r}
+as.data.frame(TaxData_2018) %>% 
+  filter(taxpid=="00109117")
+```
+
+
+####Are they really multiple polygons, or duplicates of the polygons?
+```{r}
+mapping_duplicate_taxpid<- filter(TaxData_2018, taxpid=="14505113") %>% select(rental_status, Year, 1:79)
+
+mapping_duplicate_taxpid <- st_sf(mapping_duplicate_taxpid)
+
+mapping_duplicate_taxpid
+```
+
+There are 340 rows of this same taxpid... 
+
+... and all are the same plot... 
+```{r}
+ggplot(mapping_duplicate_taxpid) + geom_sf()
+```
+
+In this particular case, we can see that this looks like a complex of garden-style apartments, each with their own address... 
+```{r}
+library(leaflet)
+mapping_duplicate_taxpid %>%
+  st_transform('+proj=longlat +datum=WGS84') %>%
+  leaflet() %>%  
+  addProviderTiles(providers$CartoDB.Voyager) %>%
+# set the center of the map and the level of zoom
+  setView(lat=35.227085, lng=-80.843124, zoom = 13) %>%
+  addPolygons(fillColor ="blue", fillOpacity = 0,  weight = 0.2, 
+              smoothFactor = 0.2)
+```
+
+
+
+```{r}
+mapping_duplicate_taxpid %>%
+  group_by(descbuildi, descproper, landusecod) %>%
+  summarize(n())
+```
+This shows that this PID has five different descbuildi values and four different descproper values (including one "single-fam". But all are A500. 
+
+I wonder if we get rid of A500 if we reduce duplicates without losing precision.
+```{r}
+as.data.frame(TaxData_2018) %>%
+  filter(landusecod != "A500") %>% 
+  group_by(taxpid) %>% 
+  summarize(count = n()) %>% filter(count >1) %>% 
+  arrange(desc(count))
+```
+We get rid of 938 duplicates.
+
+
+And I also wonder if we looked at unique addresses if that would get rid of duplicates?
+**Yes, this ended up helping the most.** 
+
+
+##Time to Merge
+
+### Let's make a 2017 to merge with... 
+```{r}
+download.file("https://pod-sjc1-api.exavault.com/v1.1e/download?access_token=S_5e485ec28f481021b6ce00b75ef6f30af3b6f4ac7b320&filePaths[]=%2FTaxdata_2017.zip&downloadName=null", "TaxData_2017.zip")
+
+unzip("TaxData_2017.zip", exdir = "./TaxData_2017")
+
+#In 2017, they change the filename pattern... 
+TaxData_2017 <- st_read("TaxData_2017/TaxData2017.shp")
+
+TaxData_2017$mailaddr1 <- as.character(TaxData_2017$mailaddr1)
+TaxData_2017$houseno <- as.character(TaxData_2017$houseno)
+TaxData_2017$stname <- as.character(TaxData_2017$stname)
+TaxData_2017$municipali <- as.character(TaxData_2017$municipali)
+TaxData_2017$city <- as.character(TaxData_2017$city)
+ 
+TaxData_2017 <- TaxData_2017 %>%
+  mutate(rental_status = 
+           case_when(str_detect(mailaddr1, houseno) 
+                     & str_detect(mailaddr1, stname)
+                    # & municipali == city
+               ~ "Owner",
+              TRUE ~ "Renter")
+  )
+
+
+TaxData_2017 <- TaxData_2017 %>% mutate(Year="2017")
+
+
+thin_res_2017 <- TaxData_2017 %>%
+        filter(str_detect(landusecod, "^R"),
+        descproper %in% c(
+#note that in the historical datasets it is "Single-Fam" not "Single-Family"
+                 "Single-Fam", 
+#note that in the historical datasets it is "Attached Res" not "Condo/Townhome"
+                 "Attached Res"),
+               units == 1, 
+                cardno == 1) %>%
+    unite(address, houseno, houseunit, stdir, stname, sttype, stsuffix, sep = " ", na.rm = TRUE) %>%
+  select(taxpid, address, Year, rental_status)
+
+```
+
+
+##And now merge... 
+```{r}
+bind_rows(as.data.frame(thin_res_2017),as.data.frame(thin_res_2018))
+```
+
+
+
+
+##And pivot ... 
+
+
+ARRRGGGHGHGHGH! .... I have no idea why this isn't working... 
+
+OMG, are there two parcles that have two owners in 2017??????
+
+```{r}
+#thin_allyears<- bind_rows(as.data.frame(thin_res_2017),as.data.frame(thin_res_2018)) %>% distinct(taxpid, address, Year, rental_status)
+#thin_allyears$taxpid <- as.character(thin_allyears$taxpid)
+
+thin_allyears %>%
+  pivot_wider(id_cols = c("taxpid", "address"), names_from = Year, values_from = rental_status, names_prefix = "Y", values_fill = NULL, values_fn = list(rental_status = length)) %>%
+  filter(Y2017>1 | Y2018 >1)
+```
+
+In the raw 2017 data, two different owners... (not just cowner)... and different mailing addresses for the same street address.
+```{r}
+as_tibble(TaxData_2017) %>%
+  filter(taxpid %in% c("06302515","03519219"))
+```
+
+```{r}
+as_tibble(thin_res_2017) %>%
+  filter(taxpid %in% c("06302515","03519219"))
+```
+
+
+For the multiple PIDs... 
+... sometimes they have different addresses, which is easy to fix. You treat each address-taxpid as a unique row.
+... but then in 2017 I found two taxpids that have the same address, but different owners each with different addresses. So one row /mailing address evaluates as "renter" and the other evaluates as "owner".
+
+
+
+
+I think Im going to have to left join on 2018...ARGH!
+
+```{r}
+#thin_res_2017 <- as_tibble(thin_res_2017[1:4])
+
+thin_res_2017 %>%
+    group_by(taxpid, address, Year, rental_status) %>%
+  mutate(rn = row_number()) %>% 
+  pivot_wider(id_cols=rn, names_from = "Year", values_from = "rental_status", names_prefix = "Y")
+```
+
+
+
+
